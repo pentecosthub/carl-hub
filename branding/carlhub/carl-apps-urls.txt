@@ -1,0 +1,4 @@
+https://github.com/pentecosthub/carl-hub
+https://github.com/pentecosthub/carl-cut
+https://github.com/pentecosthub/carlcode
+https://github.com/pentecosthub/carl-ping

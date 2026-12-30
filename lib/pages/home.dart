@@ -113,8 +113,8 @@ class _HomePageState extends State<HomePage> {
           children: [
             Text(tr('documentationLinksNote')),
             const LinkText(
-              text: 'https://github.com/ImranR98/Obtainium/blob/main/README.md',
-              url: 'https://github.com/ImranR98/Obtainium/blob/main/README.md',
+              text: 'https://github.com/pentecosthub/carl-hub/blob/main/README.md',
+              url: 'https://github.com/pentecosthub/carl-hub/blob/main/README.md',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ],

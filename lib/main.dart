@@ -263,8 +263,8 @@ class _ObtainiumState extends State<Obtainium> {
                     App(
                       id: obtainiumId,
                       url: obtainiumUrl,
-                      author: 'ImranR98',
-                      name: 'Obtainium',
+                      author: 'pentecosthub',
+                      name: 'Carl Hub',
                       installedVersion: value!.versionName,
                       latestVersion: value.versionName!,
                       apkUrls: [],
@@ -376,7 +376,7 @@ class _ObtainiumState extends State<Obtainium> {
         };
 
         return MaterialApp(
-          title: 'Obtainium',
+          title: 'Carl Hub',
           navigatorKey: appNavigatorKey,
           localizationsDelegates: [
             ...context.localizationDelegates,

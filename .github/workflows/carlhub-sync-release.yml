@@ -1,0 +1,202 @@
+name: Carl Hub Sync & Release (Android arm64)
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Upstream ref to sync from'
+        required: true
+        default: 'latest-release'
+        type: choice
+        options:
+          - latest-release
+          - main
+      force_build:
+        description: 'Force rebuild and publish even if release tag already exists'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout carl-hub
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream safely (isolated tags)
+        id: upstream
+        env:
+          SOURCE_MODE: ${{ github.event.inputs.source || 'latest-release' }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/ImranR98/Obtainium.git || git remote set-url upstream https://github.com/ImranR98/Obtainium.git
+          git fetch upstream --no-tags
+          git fetch upstream "refs/tags/*:refs/upstream-tags/*" --prune
+
+          if [ "$SOURCE_MODE" = "main" ]; then
+            TARGET_REF="upstream/main"
+          else
+            LATEST_TAG=$(curl -fsSL https://api.github.com/repos/ImranR98/Obtainium/releases/latest | jq -r '.tag_name')
+            echo "Latest upstream release tag: $LATEST_TAG"
+            TARGET_REF="refs/upstream-tags/${LATEST_TAG}"
+          fi
+          echo "target_ref=$TARGET_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Sync with upstream while preserving Carl Hub files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          TARGET_REF="${{ steps.upstream.outputs.target_ref }}"
+          if ! git merge --no-commit --no-ff -X theirs "$TARGET_REF"; then
+            echo "Resolving merge state in favor of upstream + Carl Hub preserved paths..."
+          fi
+
+          # Always preserve Carl Hub isolated assets, script, workflows, and handoff docs
+          git checkout HEAD -- \
+            branding/carlhub \
+            scripts/rebrand-carlhub.py \
+            .github/workflows \
+            HANDOFF.md 2>/dev/null || true
+
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "chore: sync upstream ($TARGET_REF) preserving Carl Hub branding" || true
+          fi
+
+      - name: Install Python Pillow & apply Carl Hub rebrand
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pillow
+          python3 scripts/rebrand-carlhub.py
+
+      - name: Extract Carl Hub version & check existing release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_BUILD: ${{ github.event.inputs.force_build || 'false' }}
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -oP '^version:\s*\K[^\+]+' pubspec.yaml)
+          TAG="v${VERSION}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ "$FORCE_BUILD" = "true" ] || ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit & push rebrand updates if changed
+        if: steps.version.outputs.should_build == 'true'
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "chore: apply Carl Hub rebrand for ${{ steps.version.outputs.tag }}"
+          fi
+          git push origin HEAD:main
+
+      - name: Setup Java 21
+        if: steps.version.outputs.should_build == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Flutter (stable)
+        if: steps.version.outputs.should_build == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Configure Android signing (persistent secret or temporary fallback)
+        if: steps.version.outputs.should_build == 'true'
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_FILE="${RUNNER_TEMP}/carlhub-release.jks"
+          if [ -n "${ANDROID_KEYSTORE:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+            echo "Using persistent ANDROID_KEYSTORE secret."
+            echo "$ANDROID_KEYSTORE" | base64 --decode > "$KEYSTORE_FILE"
+            STORE_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            if [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
+              ALIAS="$ANDROID_KEY_ALIAS"
+            else
+              ALIAS=$(keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASS" | awk -F',' '/PrivateKeyEntry|SecretKeyEntry/{print $1; exit}' | xargs)
+            fi
+          else
+            echo "ANDROID_KEYSTORE secret not set — generating temporary signing key."
+            STORE_PASS="carlhub-temp-pass"
+            KEY_PASS="carlhub-temp-pass"
+            ALIAS="carlhub"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -storetype PKCS12 \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -alias "$ALIAS" \
+              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Carl Hub, O=CarlHub, C=US"
+          fi
+
+          cat > android/key.properties <<EOF
+          storePassword=${STORE_PASS}
+          keyPassword=${KEY_PASS}
+          keyAlias=${ALIAS}
+          storeFile=${KEYSTORE_FILE}
+          EOF
+
+      - name: Build Android arm64 APK
+        if: steps.version.outputs.should_build == 'true'
+        run: |
+          set -euo pipefail
+          git submodule update --init --recursive
+          flutter pub get
+          sed -i -e 's/-Wl,/-Wl,--build-id=none,/' ${PUB_CACHE:-$HOME/.pub-cache}/hosted/*/jni-*/src/CMakeLists.txt || true
+          flutter build apk --flavor normal --split-per-abi --target-platform android-arm64 --release
+
+          mkdir -p dist
+          APK_SRC=$(ls build/app/outputs/flutter-apk/*arm64-v8a*release*.apk | head -n1)
+          APK_NAME="CarlHub-${{ steps.version.outputs.version }}-android-arm64.apk"
+          cp "$APK_SRC" "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > SHA256SUMS)
+          ls -lh dist/
+
+      - name: Publish live GitHub Release
+        if: steps.version.outputs.should_build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          VERSION="${{ steps.version.outputs.version }}"
+          APK_PATH="dist/CarlHub-${VERSION}-android-arm64.apk"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" dist/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" dist/SHA256SUMS \
+              --title "Carl Hub ${TAG}" \
+              --notes "Automated Carl Hub Android (arm64) release synced from Obtainium ${TAG}."
+          fi

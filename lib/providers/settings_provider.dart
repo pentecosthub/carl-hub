@@ -20,15 +20,15 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_storage/shared_storage.dart' as saf;
 
-const String obtainiumTempId = 'imranr98_obtainium_github.com';
-const String obtainiumId = 'dev.imranr.obtainium';
-const String obtainiumUrl = 'https://github.com/ImranR98/Obtainium';
+const String obtainiumTempId = 'pentecosthub_carl-hub_github.com';
+const String obtainiumId = 'app.carlhub.updater';
+const String obtainiumUrl = 'https://github.com/pentecosthub/carl-hub';
 
 /// Sentinel stored as the export directory on devices without a document-tree
 /// picker (typically TVs): exports go to `Downloads/Obtainium/` through
 /// MediaStore instead of a user-picked SAF tree.
 const String kDownloadsExportDir = 'tv-downloads:';
-const Color obtainiumThemeColor = Color(0xFF6438B5);
+const Color obtainiumThemeColor = Color(0xFFC8232C);
 
 Locale? tryParseLocale(String? localeString) {
   if (localeString == null) return null;
@@ -261,7 +261,7 @@ class SettingsProvider with ChangeNotifier {
     if (stored != null && stored >= 0 && stored < ThemeSettings.values.length) {
       return ThemeSettings.values[stored];
     }
-    return ThemeSettings.system;
+    return ThemeSettings.dark;
   }
 
   set theme(ThemeSettings t) {

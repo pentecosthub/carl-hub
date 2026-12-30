@@ -127,7 +127,7 @@ class _SettingsPageState extends State<SettingsPage> {
       return picked != null;
     }
     final Map<ColorSwatch<Object>, String> colorsNameMap =
-        <ColorSwatch<Object>, String>{obtainiumSwatch: 'Obtainium'};
+        <ColorSwatch<Object>, String>{obtainiumSwatch: 'Carl Hub'};
     return ColorPicker(
       color: settingsProvider.themeColor,
       onColorChanged: (Color color) {
