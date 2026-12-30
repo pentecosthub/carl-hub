@@ -69,6 +69,25 @@ def rebrand_android() -> None:
     def update_foreground_vector(s: str) -> str:
         s = re.sub(r'android:color="#9B58DC"', f'android:color="{CRIMSON_LIGHT}"', s, flags=re.IGNORECASE)
         s = re.sub(r'android:color="#321C92"', f'android:color="{CRIMSON_DARK}"', s, flags=re.IGNORECASE)
+        # Scale up & center the foreground emblem so it fills ~84% of the visible 72dp launcher button
+        # (upstream Obtainium draws it at ~61% width inside the 142.129 viewport).
+        if 'android:scaleX="1.38"' not in s:
+            s = re.sub(
+                r'(<group\s+android:translateX="-30\.39437"\s+android:translateY="-54\.68043">)',
+                (
+                    '<group\n'
+                    '        android:pivotX="71.0645"\n'
+                    '        android:pivotY="71.0645"\n'
+                    '        android:scaleX="1.38"\n'
+                    '        android:scaleY="1.38"\n'
+                    '        android:translateX="2.16"\n'
+                    '        android:translateY="-1.34">\n'
+                    '    \\1'
+                ),
+                s,
+                count=1,
+            )
+            s = re.sub(r'(\s*</group>)\s*</vector>', r'\1\n    </group>\n</vector>', s, count=1)
         return s
 
     update_text("android/app/src/main/res/drawable/ic_launcher_foreground.xml", update_foreground_vector)
