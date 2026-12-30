@@ -12,12 +12,13 @@ Personal Android fork of [ImranR98/Obtainium](https://github.com/ImranR98/Obtain
 
 ## Tracked Apps
 
-Import all 4 via **Import/Export → Import from URL list** (or copy from `branding/carlhub/carl-apps-urls.txt`):
+Import all 5 via **Import/Export → Import from URL list** (or copy from `branding/carlhub/carl-apps-urls.txt`):
 
 - `https://github.com/pentecosthub/carl-hub` (Self-updates — also auto-added on first run)
 - `https://github.com/pentecosthub/carl-cut` (Public)
 - `https://github.com/pentecosthub/carlcode` (Private — requires GitHub PAT in Obtainium settings)
 - `https://github.com/pentecosthub/carl-ping` (Private — requires GitHub PAT in Obtainium settings)
+- `https://github.com/pentecosthub/carl-cars` (Private — requires GitHub PAT in Obtainium settings)
 
 ## Conflict-Free Upstream Sync & Releases
 
