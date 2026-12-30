@@ -91,13 +91,13 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$FORCE_BUILD" = "true" ] || ! gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "$FORCE_BUILD" = "true" ] || ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
@@ -193,10 +193,11 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           APK_PATH="dist/CarlHub-${VERSION}-android-arm64.apk"
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" dist/SHA256SUMS --clobber
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" dist/SHA256SUMS --clobber --repo "${{ github.repository }}"
           else
             gh release create "$TAG" "$APK_PATH" dist/SHA256SUMS \
+              --repo "${{ github.repository }}" \
               --title "Carl Hub ${TAG}" \
               --notes "Automated Carl Hub Android (arm64) release synced from Obtainium ${TAG}."
           fi
